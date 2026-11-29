@@ -599,9 +599,10 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       return p && past ? (p.usd / past - 1) * 100 : NaN;
     }
     if (key === "day") {
-      const w = windowChg[coinId];
-      if (w && isFinite(w.dayOpen) && p) return (p.usd / w.dayOpen - 1) * 100;
-      const k = daily[coinId], today = Math.floor(Date.now() / 86400000) * 86400000;
+      const w = windowChg[coinId], today = Math.floor(Date.now() / 86400000) * 86400000;
+      // yeni gun basladiysa eski gunun acilisini kullanma
+      if (w && isFinite(w.dayOpen) && p && (w.dayOpenT || 0) >= today) return (p.usd / w.dayOpen - 1) * 100;
+      const k = daily[coinId];
       const row = k && k[k.length - 1];
       return row && row[0] === today && row[2] && p ? (p.usd / row[2] - 1) * 100 : NaN;
     }
@@ -632,7 +633,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
 
   // 1 saat ve 1 hafta: Binance kayan pencere tickerı
   async function fetchWindows() {
-    if (COINS.some(c => c.id === "USDT")) windowChg.USDT = { "1h": 0, "7d": 0, dayOpen: 1 };
+    if (COINS.some(c => c.id === "USDT")) windowChg.USDT = { "1h": 0, "7d": 0, dayOpen: 1, dayOpenT: 9e15 };
     if (!tradable().length) { render(); return; }
     const symbols = encodeURIComponent(JSON.stringify(tradable().map(c => c.symbol + "USDT")));
     for (const [key, win] of [["1h", "1h"], ["7d", "7d"]]) {
@@ -650,7 +651,8 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const data = await binanceGet(`/api/v3/ticker/tradingDay?symbols=${symbols}&type=MINI`);
       for (const t of data) {
         const c = COINS.find(x => x.symbol + "USDT" === t.symbol); if (!c) continue;
-        (windowChg[c.id] || (windowChg[c.id] = {})).dayOpen = parseFloat(t.openPrice);
+        const w = windowChg[c.id] || (windowChg[c.id] = {});
+        w.dayOpen = parseFloat(t.openPrice); w.dayOpenT = +t.openTime;
       }
     } catch (e) {}
     render();
@@ -724,6 +726,12 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
         prices[c.id] = { usd, try: usdTry ? usd * usdTry : null, usd_24h_change: parseFloat(t.priceChangePercent) };
       }
       if (COINS.some(c => c.id === "USDT")) prices.USDT = { usd: 1, try: usdTry, usd_24h_change: 0 };
+      // gun 03:00 te degistiyse gunluk acilisi ve sunucu kaydini hemen yenile
+      const td = Math.floor(Date.now() / 86400000) * 86400000;
+      if (tradable().some(c => windowChg[c.id] && (windowChg[c.id].dayOpenT || 0) < td) && !fetchPrices.rolling) {
+        fetchPrices.rolling = true;
+        setTimeout(() => { fetchWindows().finally(() => { fetchPrices.rolling = false; }); if (typeof fetchExtras === "function") fetchExtras(); }, 15000);
+      }
       const t = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       $("status").textContent = `Binance · son güncelleme: ${t}` + (usdTry ? ` · 1 USDT = ${usdTry.toFixed(2)} ₺` : "");
     } catch (e) {
@@ -899,12 +907,12 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
           // sunucu kaydi yoksa: bu cihazda gorulen canli degerler
           const sig = state.active + "|" + cur + "|" + state.lots.map(l => l.coinId + ":" + l.amount).join(",");
           let trk = {};
-          try { trk = JSON.parse(localStorage.getItem("kripto-gunici") || "{}"); } catch (e) {}
+          try { trk = JSON.parse(localStorage.getItem("kripto-gunici2") || "{}"); } catch (e) {}
           if (trk.day !== today) trk = { day: today, v: {} };
           const o = trk.v[sig] || { hi: amt, lo: amt };
           o.hi = Math.max(o.hi, amt); o.lo = Math.min(o.lo, amt);
           trk.v[sig] = o;
-          try { localStorage.setItem("kripto-gunici", JSON.stringify(trk)); } catch (e) {}
+          try { localStorage.setItem("kripto-gunici2", JSON.stringify(trk)); } catch (e) {}
           hi = Math.max(hi, o.hi); lo = Math.min(lo, o.lo);
           $("dayHL").title = "Gün içi en yüksek ve en düşük kâr/zarar (bu cihazda görülen)";
         }
