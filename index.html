@@ -726,11 +726,11 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
         prices[c.id] = { usd, try: usdTry ? usd * usdTry : null, usd_24h_change: parseFloat(t.priceChangePercent) };
       }
       if (COINS.some(c => c.id === "USDT")) prices.USDT = { usd: 1, try: usdTry, usd_24h_change: 0 };
-      // gun 03:00 te degistiyse gunluk acilisi ve sunucu kaydini hemen yenile
+      // gun 03:00 te degistiyse gunluk acilisi, sunucu kaydini ve dunku mumun kapanisini hemen yenile
       const td = Math.floor(Date.now() / 86400000) * 86400000;
       if (tradable().some(c => windowChg[c.id] && (windowChg[c.id].dayOpenT || 0) < td) && !fetchPrices.rolling) {
         fetchPrices.rolling = true;
-        setTimeout(() => { fetchWindows().finally(() => { fetchPrices.rolling = false; }); if (typeof fetchExtras === "function") fetchExtras(); }, 15000);
+        setTimeout(() => { fetchWindows().finally(() => { fetchPrices.rolling = false; }); if (typeof fetchExtras === "function") fetchExtras(); fetchHistory(); fetchHourly(); }, 15000);
       }
       const t = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       $("status").textContent = `Binance · son güncelleme: ${t}` + (usdTry ? ` · 1 USDT = ${usdTry.toFixed(2)} ₺` : "");
