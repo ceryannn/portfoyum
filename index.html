@@ -67,6 +67,7 @@
   .manual { color: #f5b041; font-size: 11px; margin-left: 4px; }
   .footer { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 13px; }
   .footer .grow { flex: 1; }
+  .powered .sig { font-family: 'Lora', Georgia, serif; font-style: italic; font-weight: 700; color: #e3262f; font-size: 1.15em; letter-spacing: 0; }
   .powered { text-align: center; color: var(--muted); font-size: 12px; opacity: .75; padding: 14px 0 6px; letter-spacing: .3px; }
   .table-wrap { overflow-x: auto; }
   .hold th, .hold td { padding: 9px 6px; }
@@ -360,7 +361,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="powered">Powered by ceryan</div>
+  <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
 <dialog id="mergeDlg">
@@ -425,6 +426,8 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   let state = load();
   let prices = {};          // { coinId: {usd, try, usd_24h_change} }
   let usdTry = null;        // 1 USD kaç TL
+  // imza yazi tipi (Lora Bold Italic)
+  try { const lf = document.createElement("link"); lf.rel = "stylesheet"; lf.href = "https:/" + "/fonts.googleapis.com/css2?family=Lora:ital,wght@1,700&display=swap"; document.head.appendChild(lf); } catch (e) {}
   let srvHL = null;         // sunucunun 5 dakikada bir tuttugu gun ici kaydi
   let srvArsiv = null;      // sunucunun gecmis gunler icin dakikalik en yuksek / en dusuk arsivi
   // Değişim dönemleri
