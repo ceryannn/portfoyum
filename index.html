@@ -5,14 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portföyüm</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0f1419">
-<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Portföyüm">
-<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-
+<link rel="icon" href="icon-192.png">
 <style>
   :root {
     --bg: #0f1419; --panel: #182029; --panel2: #1f2933; --line: #2b3640;
@@ -135,11 +132,21 @@
   .key-row { display: flex; gap: 8px; margin-top: 6px; }
   .key-row input { flex: 1; min-width: 0; }
   .c4 { position: relative; }
+  .c4-wide { display: flex; gap: 14px; align-items: stretch; grid-column: span 2; }
+  .c4-wide .c4-main { flex: 1 1 auto; min-width: 0; }
+  .c4-hl { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 5px; border-left: 1px solid var(--line); padding-left: 14px; min-width: 44%; }
+  .c4-hl .k { font-size: 12.5px; color: var(--muted); }
+  .c4-hl .r { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; align-items: baseline; }
+  .c4-hl .t { font-size: 12px; color: var(--muted); }
+  .c4-hl .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) { .c4-wide { grid-column: auto; } }
+  .rek-line { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rek-line b { font-weight: 600; }
   .mask4-btn { position: absolute; top: 9px; right: 9px; padding: 3px 8px; font-size: 12px; border-radius: 999px; background: transparent; color: var(--muted); }
   .mask4-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .c4 .label.has-btn { padding-right: 70px; }
-  .cards.mask4 .c4 .value, .cards.mask4 #totValueAlt { visibility: hidden; position: relative; }
-  .cards.mask4 .c4 .value::after, .cards.mask4 #totValueAlt::after { content: "***"; visibility: visible; position: absolute; left: 0; top: 0; color: var(--text); }
+  .cards.mask4 .c4 .value, .cards.mask4 #totValueAlt, .cards.mask4 .c4-hl .v { visibility: hidden; position: relative; }
+  .cards.mask4 .c4 .value::after, .cards.mask4 #totValueAlt::after, .cards.mask4 .c4-hl .v::after { content: "***"; visibility: visible; position: absolute; left: 0; top: 0; color: var(--text); }
   .cards.mask4 .realized { position: relative; }
   .cards.mask4 .realized input { color: transparent; caret-color: transparent; }
   .cards.mask4 .realized::before { content: "***"; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 18px; font-weight: 600; color: var(--text); pointer-events: none; z-index: 1; }
@@ -240,7 +247,7 @@
     <div class="head-left">
     <div class="card head-total head-day head-hour"><div class="label">Son 1 saat</div><div class="value sens" id="hourPL">–</div><div class="sub" id="hourPct"></div></div>
     <div class="card head-total head-day has-hl"><div class="hd-main"><div class="label">Günlük açılıştan</div><div class="value sens" id="dayPL">–</div><div class="sub" id="dayPct"></div></div><div class="hd-hl" id="dayHL" title="Bugün açılıştan bu yana görülen en yüksek ve en düşük kâr/zarar (yaklaşık)"><div class="k">Gün içi</div><div class="r"><span class="t" title="Gün içi en yüksek">▲</span><span class="sens" id="dayHi">–</span></div><div class="r"><span class="t" title="Gün içi en düşük">▼</span><span class="sens" id="dayLo">–</span></div></div></div>
-    <div class="card total head-total"><div class="label">TOPLAM kâr / zarar</div><div class="value sens" id="grandPL">–</div><div class="sub status" id="grandPLAlt"></div></div>
+    <div class="card total head-total"><div class="label">TOPLAM kâr / zarar</div><div class="value sens" id="grandPL">–</div><div class="sub status" id="grandPLAlt"></div><div class="rek-line sens" id="grandHL"></div></div>
     <div class="card head-fng" id="fngBox" title="Kripto Korku ve Açgözlülük Endeksi (alternative.me), günde bir kez güncellenir"><div class="fng-t"><div class="label">Korku / Açgözlülük</div><div class="fng-c" id="fngCls"></div></div><div class="fng-g"><svg viewBox="0 0 104 58" id="fngSvg"></svg><div class="fng-v" id="fngVal">–</div></div></div>
     </div>
     <div class="controls">
@@ -277,7 +284,7 @@
   <div class="cards">
     <div class="card c4"><button class="mask4-btn" id="mask4Btn" title="Bu 4 kutudaki tutarları gizle / göster">👁 Gizle</button><div class="label has-btn">Toplam varlık (güncel değer)</div><div class="value sens" id="totValue">–</div><div class="sub status sens" id="totValueAlt"></div></div>
     <div class="card c4"><div class="label">Toplam maliyet (yatırılan)</div><div class="value sens" id="totCost">–</div></div>
-    <div class="card c4"><div class="label">Elimdekilerin kâr / zararı (gerçekleşmemiş)</div><div class="value" id="totPL">–</div><div class="sub" id="totPLPct"></div></div>
+    <div class="card c4 c4-wide"><div class="c4-main"><div class="label">Elimdekilerin kâr / zararı (gerçekleşmemiş)</div><div class="value" id="totPL">–</div><div class="sub" id="totPLPct"></div></div><div class="c4-hl" id="unrHL" title="Kayıt başladığından bu yana görülen en yüksek ve en düşük değer"><div class="k">Kayıttan beri</div><div class="r"><span class="t">▲ En yüksek</span><span class="v sens" id="unrHi">–</span></div><div class="r"><span class="t">▼ En düşük</span><span class="v sens" id="unrLo">–</span></div></div></div>
     <div class="card c4">
       <div class="label">Daha önce gerçekleşen kâr / zarar</div>
       <div class="realized">
@@ -429,6 +436,8 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   // imza yazi tipi (Lora Bold Italic)
   try { const lf = document.createElement("link"); lf.rel = "stylesheet"; lf.href = "https:/" + "/fonts.googleapis.com/css2?family=Lora:ital,wght@1,700&display=swap"; document.head.appendChild(lf); } catch (e) {}
   let srvHL = null;         // sunucunun 5 dakikada bir tuttugu gun ici kaydi
+  let rekorPending = null, rekorTimer = null;
+  let srvRekor = null;      // sunucudaki kayittan beri en yuksek / en dusuk toplam ve gerceklesmemis kar zarar
   let srvArsiv = null;      // sunucunun gecmis gunler icin dakikalik en yuksek / en dusuk arsivi
   // Değişim dönemleri
   const PERIODS = [
@@ -492,7 +501,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
   async function api(op, data) {
     if (!apiKey) throw new Error("key");
-    if (GAS) return op === "load" ? gs("loadData", apiKey) : op === "extras" ? gs("getExtras", apiKey) : gs("saveData", data, apiKey);
+    if (GAS) return op === "load" ? gs("loadData", apiKey) : op === "extras" ? gs("getExtras", apiKey) : op === "rekor" ? gs("rekorKaydet", data, apiKey) : gs("saveData", data, apiKey);
     const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ api: op, key: apiKey, data }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "hata");
@@ -871,6 +880,8 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     $("grandPLAlt").textContent = anything
       ? (isFinite(realized) ? "" : "Kur alınamadığı için gerçekleşen kâr/zarar dahil edilemedi")
       : "";
+    // Kayittan beri en yuksek ve en dusuk (toplam ve gerceklesmemis)
+    showRekor(cur, rows.length ? totPL : NaN, anything ? grand : NaN);
     if (document.activeElement !== $("realizedInput"))
       $("realizedInput").value = r.amount ? String(r.amount).replace(".", ",") : "";
     $("realizedCur").value = r.cur;
@@ -1715,6 +1726,57 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   } catch (e) {}
   loadTop();
   fetchPrices();
+  // ---------- kayittan beri en yuksek / en dusuk ----------
+  function plFor(c) {
+    const rows = summarize(c), known = rows.filter(r => isFinite(r.value));
+    if (!rows.length || known.length !== rows.length) return null;
+    const unr = known.reduce((s, r) => s + r.value - r.cost, 0);
+    const rz = state.realized || { amount: 0, cur: "usd" }, realized = convert(rz.amount || 0, rz.cur, c);
+    return isFinite(unr) && isFinite(realized) ? { unr, tot: unr + realized } : null;
+  }
+  function rekorLocal() {
+    let r = {};
+    try { r = JSON.parse(localStorage.getItem("kripto-rekor") || "{}"); } catch (e) {}
+    return r;
+  }
+  function showRekor(cur, unrNow, totNow) {
+    const pf = state.active, loc = rekorLocal();
+    const vals = { usd: plFor("usd"), try: plFor("try") };
+    // bu cihazda gorulenleri sakla ve sunucuya gonder
+    let changed = false;
+    const mine = loc[pf] || (loc[pf] = {});
+    for (const c of ["usd", "try"]) {
+      const v = vals[c]; if (!v) continue;
+      const m = mine[c] || (mine[c] = {});
+      for (const k of ["tot", "unr"]) {
+        const a = m[k];
+        if (!a) { m[k] = [v[k], v[k]]; changed = true; }
+        else if (v[k] > a[0] || v[k] < a[1]) { m[k] = [Math.max(a[0], v[k]), Math.min(a[1], v[k])]; changed = true; }
+      }
+    }
+    try { localStorage.setItem("kripto-rekor", JSON.stringify(loc)); } catch (e) {}
+    const srv = srvRekor && srvRekor[pf] && srvRekor[pf][cur], my = mine[cur] || {};
+    const pick = (k, now) => {
+      const a = srv && srv[k], b = my[k];
+      let hi = isFinite(now) ? now : -Infinity, lo = isFinite(now) ? now : Infinity;
+      for (const x of [a, b]) if (x) { hi = Math.max(hi, x[0]); lo = Math.min(lo, x[1]); }
+      return isFinite(hi) && isFinite(lo) ? [hi, lo] : null;
+    };
+    const u = pick("unr", unrNow), t = pick("tot", totNow);
+    $("unrHi").textContent = u ? fmtWholeAmt(u[0], cur) : "–"; $("unrHi").className = "v sens " + (u ? cls(u[0]) : "");
+    $("unrLo").textContent = u ? fmtWholeAmt(u[1], cur) : "–"; $("unrLo").className = "v sens " + (u ? cls(u[1]) : "");
+    $("grandHL").innerHTML = t ? `▲ <b class="${cls(t[0])}">${fmtWholeAmt(t[0], cur)}</b> &nbsp;·&nbsp; ▼ <b class="${cls(t[1])}">${fmtWholeAmt(t[1], cur)}</b>` : "";
+    $("grandHL").title = "Kayıt başladığından bu yana en yüksek ve en düşük toplam kâr/zarar";
+    if (changed && CLOUD && apiKey && (vals.usd || vals.try)) {
+      rekorPending = { pf, v: { usd: mine.usd || null, try: mine.try || null } };
+      if (!rekorTimer) rekorTimer = setTimeout(async () => {
+        rekorTimer = null;
+        const d = rekorPending; rekorPending = null;
+        try { const r = await api("rekor", JSON.stringify(d)); if (r) srvRekor = r; } catch (e) {}
+      }, 20000);
+    }
+  }
+
   // ---------- korku ve açgözlülük endeksi ----------
   const FNG_TR = { "extreme fear": "Aşırı korku", "fear": "Korku", "neutral": "Nötr", "greed": "Açgözlülük", "extreme greed": "Aşırı açgözlülük" };
   const fngColor = v => v < 25 ? "#ff5c5c" : v < 45 ? "#f39c12" : v < 56 ? "#f1c40f" : v < 76 ? "#a3d94c" : "#2ecc71";
@@ -1737,6 +1799,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     try {
       const x = await api("extras");
       if (x && x.a) srvArsiv = x.a;
+      if (x && x.r) srvRekor = x.r;
       if (x && x.g) { srvHL = x.g; render(); }
       if (x && x.fng && isFinite(x.fng.v)) {
         drawFng(x.fng.v, x.fng.c, x.fng.p == null ? NaN : x.fng.p);
