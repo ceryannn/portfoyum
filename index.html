@@ -369,7 +369,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v66</div>
+  <div class="surum">Sürüm v67</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -631,9 +631,15 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     for (let i = 0; i < BINANCE_HOSTS.length; i++) {
       const host = BINANCE_HOSTS[(hostIdx + i) % BINANCE_HOSTS.length];
       try {
-        const r = await fetch(host + path);
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        const data = await r.json();
+        // takilan istek (uyku, zayif baglanti) grafikleri sonsuza dek bekletmesin: 20 saniyede vazgec
+        const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const tm = ac ? setTimeout(() => ac.abort(), 20000) : 0;
+        let data;
+        try {
+          const r = await fetch(host + path, ac ? { signal: ac.signal } : undefined);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          data = await r.json();
+        } finally { clearTimeout(tm); }
         hostIdx = (hostIdx + i) % BINANCE_HOSTS.length; // çalışan adresi hatırla
         return data;
       } catch (e) { lastErr = e; }
@@ -690,7 +696,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     const first = newRows[0][0];
     return oldRows.filter(r => r[0] < first).concat(newRows);
   }
-  let historyFull = false, historyBusy = false, historyAgain = false;
+  let historyFull = false, historyBusy = false, historyAgain = false, historyRetry = 0;
   async function fetchHistory() {
     if (historyBusy) { historyAgain = true; return; }
     historyBusy = true;
@@ -721,7 +727,8 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       for (let i = 3652; i >= 0; i--) rows.push([today - i * 86400000, 1, 1, 1, 1]);
       daily.USDT = rows; pastClose.USDT = { "30d": 1, "90d": 1, "365d": 1 };
     }
-    if (ok) historyFull = true;
+    if (ok) { historyFull = true; historyRetry = 0; }
+    else if (historyRetry < 8) setTimeout(fetchHistory, 30000 * ++historyRetry);   // eksik geldiyse kisa surede tekrar dene
     render();
   }
 
