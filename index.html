@@ -384,7 +384,7 @@
 
   <div class="panel kap-panel">
     <div class="chart-head"><h2>Günlük kapanış kaydı</h2><span class="kap-note">Her gün 03:00 kapanışında toplam varlık</span></div>
-    <div class="kap-wrap"><table class="kap"><thead><tr><th>Tarih</th><th>Varlık ($)</th><th>TL</th><th>BTC</th></tr></thead><tbody id="kapBody"></tbody></table></div>
+    <div class="kap-wrap"><table class="kap"><thead><tr><th>Tarih</th><th>USDT/TRY</th><th>Varlık ($)</th><th>TL</th><th>BTC</th></tr></thead><tbody id="kapBody"></tbody></table></div>
   </div>
 
   <div class="footer">
@@ -394,7 +394,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v72</div>
+  <div class="surum">Sürüm v73</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -1827,8 +1827,10 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     const fmtDay = d => { const t = new Date(d + "T12:00:00Z"); return d.slice(8, 10) + "." + d.slice(5, 7) + "." + `<span class="ky">${d.slice(0, 2)}</span>` + d.slice(2, 4) + ` <span class="kw">${new Intl.DateTimeFormat("tr-TR", { weekday: "short", timeZone: "UTC" }).format(t)}</span>`; };
     body.innerHTML = days.length ? days.map(d => {
       const r = o[d];
-      return `<tr><td class="kd">${fmtDay(d)}</td><td class="sens">${fmtMoney(r[0], "usd")}</td><td class="sens">${fmtMoney(r[1], "try")}</td><td class="sens">₿ ${(+r[2]).toLocaleString("tr-TR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</td></tr>`;
-    }).join("") : `<tr><td class="kd" colspan="4">${CLOUD && apiKey ? "İlk kayıt bir sonraki gün kapanışından sonra (03:00) eklenecek." : "Kayıt için senkronizasyon anahtarı gerekli."}</td></tr>`;
+      const n = (x, k) => isFinite(x) ? (+x).toLocaleString("tr-TR", { minimumFractionDigits: k, maximumFractionDigits: k }) : "–";
+      const kur = r[0] > 0 ? r[1] / r[0] : NaN;   // o gunun kapanis USDT/TRY kuru
+      return `<tr><td class="kd">${fmtDay(d)}</td><td>${n(kur, 2)}</td><td class="sens">${n(r[0], 2)}</td><td class="sens">${n(r[1], 2)}</td><td class="sens">${n(r[2], 4)}</td></tr>`;
+    }).join("") : `<tr><td class="kd" colspan="5">${CLOUD && apiKey ? "İlk kayıt bir sonraki gün kapanışından sonra (03:00) eklenecek." : "Kayıt için senkronizasyon anahtarı gerekli."}</td></tr>`;
   }
 
   // ---------- son 7 gunun gun sonu toplam kar zarari ----------
