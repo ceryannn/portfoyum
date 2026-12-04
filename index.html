@@ -148,6 +148,9 @@
   @media (max-width: 560px) { .c4-wide { grid-column: auto; flex-direction: column; } .c4-wide .c4-hl { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 10px; min-width: 0; } }
   .rek-line { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .rek-line b { font-weight: 600; }
+  .rek-ok { cursor: pointer; padding: 2px 3px; margin: -2px -1px; border-radius: 4px; user-select: none; }
+  .rek-ok:hover { background: var(--line); color: var(--text); }
+  .rek-ask { color: #f39c12; font-weight: 600; white-space: nowrap; }
   .mask4-btn { position: absolute; top: 9px; right: 9px; padding: 3px 8px; font-size: 12px; border-radius: 999px; background: transparent; color: var(--muted); }
   .mask4-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .c4 .label.has-btn { padding-right: 70px; }
@@ -290,7 +293,7 @@
   <div class="cards">
     <div class="card c4"><button class="mask4-btn" id="mask4Btn" title="Bu 4 kutudaki tutarları gizle / göster">👁 Gizle</button><div class="label has-btn">Toplam varlık (güncel değer)</div><div class="value sens" id="totValue">–</div><div class="sub status sens" id="totValueAlt"></div></div>
     <div class="card c4"><div class="label">Toplam maliyet (yatırılan)</div><div class="value sens" id="totCost">–</div></div>
-    <div class="card c4 c4-wide"><div class="c4-main"><div class="label">Elimdekilerin kâr / zararı (gerçekleşmemiş)</div><div class="value" id="totPL">–</div><div class="sub" id="totPLPct"></div><div class="sub status" id="totNeed"></div></div><div class="c4-hl" id="unrHL" title="Kayıt başladığından bu yana görülen en yüksek ve en düşük değer"><div class="k">Kayıttan beri</div><div class="r"><span class="t">▲ En yüksek</span><span class="v sens" id="unrHi">–</span></div><div class="r"><span class="t">▼ En düşük</span><span class="v sens" id="unrLo">–</span></div></div></div>
+    <div class="card c4 c4-wide"><div class="c4-main"><div class="label">Elimdekilerin kâr / zararı (gerçekleşmemiş)</div><div class="value" id="totPL">–</div><div class="sub" id="totPLPct"></div><div class="sub status" id="totNeed"></div></div><div class="c4-hl" id="unrHL" title="Kayıt başladığından bu yana görülen en yüksek ve en düşük değer"><div class="k">Kayıttan beri</div><div class="r"><span class="t"><span class="rek-ok" data-rek="unr0" title="En yüksek değeri sıfırla">▲</span> En yüksek</span><span class="v sens" id="unrHi">–</span></div><div class="r"><span class="t"><span class="rek-ok" data-rek="unr1" title="En düşük değeri sıfırla">▼</span> En düşük</span><span class="v sens" id="unrLo">–</span></div></div></div>
     <div class="card c4">
       <div class="label">Daha önce gerçekleşen kâr / zarar</div>
       <div class="realized">
@@ -376,7 +379,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v69</div>
+  <div class="surum">Sürüm v70</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -446,6 +449,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   try { const lf = document.createElement("link"); lf.rel = "stylesheet"; lf.href = "https:/" + "/fonts.googleapis.com/css2?family=Lora:ital,wght@1,700&display=swap"; document.head.appendChild(lf); } catch (e) {}
   let srvHL = null;         // sunucunun 5 dakikada bir tuttugu gun ici kaydi
   let rekorPending = null, rekorTimer = null;
+  let rekAsk = null, rekAskT = 0;   // sifirlama onayi bekleyen ok
   let srvRekor = null;      // sunucudaki kayittan beri en yuksek / en dusuk toplam ve gerceklesmemis kar zarar
   let srvArsiv = null;      // sunucunun gecmis gunler icin dakikalik en yuksek / en dusuk arsivi
   // Değişim dönemleri
@@ -510,7 +514,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
   async function api(op, data) {
     if (!apiKey) throw new Error("key");
-    if (GAS) return op === "load" ? gs("loadData", apiKey) : op === "extras" ? gs("getExtras", apiKey) : op === "rekor" ? gs("rekorKaydet", data, apiKey) : gs("saveData", data, apiKey);
+    if (GAS) return op === "load" ? gs("loadData", apiKey) : op === "extras" ? gs("getExtras", apiKey) : op === "rekor" ? gs("rekorKaydet", data, apiKey) : op === "rekorSifirla" ? gs("rekorSifirlaGs", data, apiKey) : gs("saveData", data, apiKey);
     const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ api: op, key: apiKey, data }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "hata");
@@ -1796,14 +1800,53 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     try { r = JSON.parse(localStorage.getItem("kripto-rekor") || "{}"); } catch (e) {}
     return r;
   }
+  // ok isaretine basinca: once onay iste, ikinci basista o degeri simdiki degere sifirla
+  function rekOk(key, ch) {
+    return rekAsk === key
+      ? `<span class="rek-ok rek-ask" data-rek="${key}" title="Onaylamak için tekrar bas">Sıfırla?</span>`
+      : `<span class="rek-ok" data-rek="${key}" title="${key[3] === "0" ? "En yüksek" : "En düşük"} değeri sıfırla">${ch}</span>`;
+  }
+  function rekorSifirla(key) {
+    const pf = state.active, loc = rekorLocal(), mine = loc[pf] || (loc[pf] = {});
+    const k = key.slice(0, 3), si = +key[3], ts = Date.now(), v = {};
+    for (const c of ["usd", "try"]) {
+      const x = plFor(c); if (!x) continue;
+      v[c] = x[k];
+      const m = mine[c] || (mine[c] = {});
+      if (m[k]) m[k][si] = x[k]; else m[k] = [x[k], x[k]];
+      if (srvRekor && srvRekor[pf] && srvRekor[pf][c] && srvRekor[pf][c][k]) srvRekor[pf][c][k][si] = x[k];
+    }
+    mine.rs = mine.rs || {}; mine.rs[key] = ts;
+    if (srvRekor && srvRekor[pf]) { srvRekor[pf].rs = srvRekor[pf].rs || {}; srvRekor[pf].rs[key] = ts; }
+    try { localStorage.setItem("kripto-rekor", JSON.stringify(loc)); } catch (e) {}
+    if (CLOUD && apiKey) api("rekorSifirla", JSON.stringify({ pf, k, s: si, v, ts })).then(r => { if (r) srvRekor = r; }).catch(() => {});
+  }
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest("[data-rek]"); if (!el) return;
+    const key = el.dataset.rek;
+    clearTimeout(rekAskT);
+    if (rekAsk === key) { rekAsk = null; rekorSifirla(key); }
+    else { rekAsk = key; rekAskT = setTimeout(() => { rekAsk = null; render(); }, 5000); }
+    render();
+  });
   function showRekor(cur, unrNow, totNow) {
     const pf = state.active, loc = rekorLocal();
     const vals = { usd: plFor("usd"), try: plFor("try") };
     // bu cihazda gorulenleri sakla ve sunucuya gonder
     let changed = false;
     const mine = loc[pf] || (loc[pf] = {});
+    // baska cihazda yapilan sifirlamayi bu cihaza da uygula
+    const sp = srvRekor && srvRekor[pf], srs = (sp && sp.rs) || {};
+    mine.rs = mine.rs || {};
+    for (const key in srs) if (srs[key] > (mine.rs[key] || 0)) {
+      const k = key.slice(0, 3), si = +key[3];
+      for (const c of ["usd", "try"]) { const a = mine[c] && mine[c][k], b = sp[c] && sp[c][k]; if (a && b) a[si] = b[si]; }
+      mine.rs[key] = srs[key];
+    }
+    // gerceklesen kar zarar kutusuna yazilirken ara degerleri kaydetme
+    const editing = document.activeElement === $("realizedInput");
     for (const c of ["usd", "try"]) {
-      const v = vals[c]; if (!v) continue;
+      const v = vals[c]; if (!v || editing) continue;
       const m = mine[c] || (mine[c] = {});
       for (const k of ["tot", "unr"]) {
         const a = m[k];
@@ -1820,12 +1863,13 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       return isFinite(hi) && isFinite(lo) ? [hi, lo] : null;
     };
     const u = pick("unr", unrNow), t = pick("tot", totNow);
+    for (const key of ["unr0", "unr1"]) { const el = document.querySelector(`#unrHL [data-rek="${key}"]`); if (el) { const ask = rekAsk === key; el.className = "rek-ok" + (ask ? " rek-ask" : ""); el.textContent = ask ? "Sıfırla?" : (key === "unr0" ? "▲" : "▼"); } }
     $("unrHi").textContent = u ? fmtWholeAmt(u[0], cur) : "–"; $("unrHi").className = "v sens " + (u ? cls(u[0]) : "");
     $("unrLo").textContent = u ? fmtWholeAmt(u[1], cur) : "–"; $("unrLo").className = "v sens " + (u ? cls(u[1]) : "");
-    $("grandHL").innerHTML = t ? `▲ <b class="${cls(t[0])}">${fmtWholeAmt(t[0], cur)}</b> &nbsp;·&nbsp; ▼ <b class="${cls(t[1])}">${fmtWholeAmt(t[1], cur)}</b>` : "";
+    $("grandHL").innerHTML = t ? `${rekOk("tot0", "▲")} <b class="${cls(t[0])}">${fmtWholeAmt(t[0], cur)}</b> &nbsp;·&nbsp; ${rekOk("tot1", "▼")} <b class="${cls(t[1])}">${fmtWholeAmt(t[1], cur)}</b>` : "";
     $("grandHL").title = "Kayıt başladığından bu yana en yüksek ve en düşük toplam kâr/zarar";
     if (changed && CLOUD && apiKey && (vals.usd || vals.try)) {
-      rekorPending = { pf, v: { usd: mine.usd || null, try: mine.try || null } };
+      rekorPending = { pf, v: { usd: mine.usd || null, try: mine.try || null }, rs: mine.rs };
       if (!rekorTimer) rekorTimer = setTimeout(async () => {
         rekorTimer = null;
         const d = rekorPending; rekorPending = null;
