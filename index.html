@@ -140,14 +140,19 @@
   .c4-hl .r { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; align-items: baseline; }
   .c4-hl .t { font-size: 12px; color: var(--muted); }
   .c4-hl .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  @media (max-width: 560px) { .c4-wide { grid-column: auto; } }
+  .c4-wk { gap: 2px; justify-content: flex-start; }
+  .c4-wk .k { margin-bottom: 3px; }
+  .c4-wk .w { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; font-size: 12.5px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+  .c4-wk .w .d { color: var(--muted); }
+  .c4-wk .w .x { font-weight: 600; }
+  @media (max-width: 560px) { .c4-wide { grid-column: auto; flex-direction: column; } .c4-wide .c4-hl { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 10px; min-width: 0; } }
   .rek-line { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .rek-line b { font-weight: 600; }
   .mask4-btn { position: absolute; top: 9px; right: 9px; padding: 3px 8px; font-size: 12px; border-radius: 999px; background: transparent; color: var(--muted); }
   .mask4-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .c4 .label.has-btn { padding-right: 70px; }
-  .cards.mask4 .c4 .value, .cards.mask4 #totValueAlt, .cards.mask4 .c4-hl .v { visibility: hidden; position: relative; }
-  .cards.mask4 .c4 .value::after, .cards.mask4 #totValueAlt::after, .cards.mask4 .c4-hl .v::after { content: "***"; visibility: visible; position: absolute; left: 0; top: 0; color: var(--text); }
+  .cards.mask4 .c4 .value, .cards.mask4 #totValueAlt, .cards.mask4 .c4-hl .v, .cards.mask4 .c4-wk .x { visibility: hidden; position: relative; }
+  .cards.mask4 .c4 .value::after, .cards.mask4 #totValueAlt::after, .cards.mask4 .c4-hl .v::after, .cards.mask4 .c4-wk .x::after { content: "***"; visibility: visible; position: absolute; left: 0; top: 0; color: var(--text); }
   .cards.mask4 .realized { position: relative; }
   .cards.mask4 .realized input { color: transparent; caret-color: transparent; }
   .cards.mask4 .realized::before { content: "***"; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 18px; font-weight: 600; color: var(--text); pointer-events: none; z-index: 1; }
@@ -285,7 +290,7 @@
   <div class="cards">
     <div class="card c4"><button class="mask4-btn" id="mask4Btn" title="Bu 4 kutudaki tutarları gizle / göster">👁 Gizle</button><div class="label has-btn">Toplam varlık (güncel değer)</div><div class="value sens" id="totValue">–</div><div class="sub status sens" id="totValueAlt"></div></div>
     <div class="card c4"><div class="label">Toplam maliyet (yatırılan)</div><div class="value sens" id="totCost">–</div></div>
-    <div class="card c4 c4-wide"><div class="c4-main"><div class="label">Elimdekilerin kâr / zararı (gerçekleşmemiş)</div><div class="value" id="totPL">–</div><div class="sub" id="totPLPct"></div></div><div class="c4-hl" id="unrHL" title="Kayıt başladığından bu yana görülen en yüksek ve en düşük değer"><div class="k">Kayıttan beri</div><div class="r"><span class="t">▲ En yüksek</span><span class="v sens" id="unrHi">–</span></div><div class="r"><span class="t">▼ En düşük</span><span class="v sens" id="unrLo">–</span></div></div></div>
+    <div class="card c4 c4-wide"><div class="c4-main"><div class="label">Elimdekilerin kâr / zararı (gerçekleşmemiş)</div><div class="value" id="totPL">–</div><div class="sub" id="totPLPct"></div><div class="sub status" id="totNeed"></div></div><div class="c4-hl" id="unrHL" title="Kayıt başladığından bu yana görülen en yüksek ve en düşük değer"><div class="k">Kayıttan beri</div><div class="r"><span class="t">▲ En yüksek</span><span class="v sens" id="unrHi">–</span></div><div class="r"><span class="t">▼ En düşük</span><span class="v sens" id="unrLo">–</span></div></div></div>
     <div class="card c4">
       <div class="label">Daha önce gerçekleşen kâr / zarar</div>
       <div class="realized">
@@ -295,7 +300,7 @@
       <div class="sub status">Zarar için eksi gir (ör. -250)</div>
     </div>
     <div class="card c4" title="Toplam maliyet eksi daha önce gerçekleşen kâr/zarar"><div class="label">Kâr / zarar sonrası maliyet</div><div class="value sens" id="netCost">–</div><div class="sub status">Toplam maliyet − gerçekleşen kâr/zarar</div></div>
-    <div class="card c4" title="Toplam varlık eksi kâr/zarar sonrası maliyet"><div class="label">Toplam kâr / zarar</div><div class="value sens" id="netPL">–</div><div class="sub" id="netPLPct"></div><div class="sub status" id="netNeed"></div></div>
+    <div class="card c4 c4-wide"><div class="c4-main" title="Toplam varlık eksi kâr/zarar sonrası maliyet"><div class="label">Toplam kâr / zarar</div><div class="value sens" id="netPL">–</div><div class="sub" id="netPLPct"></div><div class="sub status" id="netNeed"></div></div><div class="c4-hl c4-wk" title="Her günün sonundaki (03:00) toplam kâr/zarar, bugünkü portföy içeriği ve gerçekleşen kâr/zarar ile"><div class="k">Son 7 gün · gün sonu</div><div id="netWeek"></div></div></div>
     <div class="card changes">
       <div class="label">Portföy değişimi</div>
       <div class="chg-grid" id="chgBody"></div>
@@ -371,7 +376,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v68</div>
+  <div class="surum">Sürüm v69</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -902,6 +907,9 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     $("netNeed").textContent = !netOk || !(totValue > 0) ? "" : netPL < 0
       ? "Başa baş için " + fmtPct((netCost / totValue - 1) * 100) + " artış gerekli"
       : "Başa baş noktasının üzerinde";
+    $("totNeed").textContent = rows.length && !missing && totPL < 0 && totValue > 0
+      ? "Başa baş için " + fmtPct((totCostKnown / totValue - 1) * 100) + " artış gerekli" : "";
+    drawWeek(cur, netOk ? (isFinite(realized) ? realized : 0) : NaN);
     // Kayittan beri en yuksek ve en dusuk (toplam ve gerceklesmemis)
     showRekor(cur, rows.length ? totPL : NaN, anything ? grand : NaN);
     if (document.activeElement !== $("realizedInput"))
@@ -1748,6 +1756,33 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   } catch (e) {}
   loadTop();
   fetchPrices();
+  // ---------- son 7 gunun gun sonu toplam kar zarari ----------
+  // Her gun 03:00 kapanis fiyatiyla: o gun elde olan alimlarin degeri eksi maliyeti, arti gerceklesen kar zarar
+  function drawWeek(cur, realized) {
+    const box = $("netWeek"); if (!box) return;
+    const D = 86400000, today = Math.floor(Date.now() / D) * D, out = [];
+    const rowAt = (arr, t) => { if (!arr) return null; for (let i = arr.length - 1; i >= 0 && i >= arr.length - 15; i--) if (arr[i][0] === t) return arr[i]; return null; };
+    for (let n = 1; n <= 7 && isFinite(realized); n++) {
+      const t = today - n * D, end = t + D - 1;
+      const fx = cur === "try" ? ((rowAt(daily.USDTTRY, t) || [0, usdTry])[1]) : 1;
+      let val = 0, cost = 0, ok = true, any = false;
+      for (const lot of state.lots) {
+        if (lot.date && new Date(lot.date + "T00:00").getTime() > end) continue;
+        const r = rowAt(daily[lot.coinId], t);
+        if (!r || !isFinite(r[1])) { ok = false; break; }
+        any = true;
+        val += lot.amount * r[1] * fx;
+        cost += convert(lot.amount * lot.price, lot.cur, cur);
+      }
+      if (!ok || !any) continue;
+      out.push({ t, v: val - cost + realized });
+    }
+    box.innerHTML = out.length ? out.map(o => {
+      const lbl = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", weekday: "short" }).format(new Date(o.t + 12 * 3600000));
+      return `<div class="w"><span class="d">${lbl}</span><span class="x sens ${cls(o.v)}">${fmtWholeAmt(o.v, cur)}</span></div>`;
+    }).join("") : `<div class="w"><span class="d">Veri yükleniyor…</span></div>`;
+  }
+
   // ---------- kayittan beri en yuksek / en dusuk ----------
   function plFor(c) {
     const rows = summarize(c), known = rows.filter(r => isFinite(r.value));
