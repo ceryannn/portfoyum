@@ -248,7 +248,7 @@
     <div class="card head-total head-day head-hour"><div class="label">Son 1 saat</div><div class="value sens" id="hourPL">–</div><div class="sub" id="hourPct"></div></div>
     <div class="card head-total head-day has-hl"><div class="hd-main"><div class="label">Günlük açılıştan</div><div class="value sens" id="dayPL">–</div><div class="sub" id="dayPct"></div></div><div class="hd-hl" id="dayHL" title="Bugün açılıştan bu yana görülen en yüksek ve en düşük kâr/zarar (yaklaşık)"><div class="k">Gün içi</div><div class="r"><span class="t" title="Gün içi en yüksek">▲</span><span class="sens" id="dayHi">–</span></div><div class="r"><span class="t" title="Gün içi en düşük">▼</span><span class="sens" id="dayLo">–</span></div></div></div>
     <div class="card total head-total"><div class="label">TOPLAM kâr / zarar</div><div class="value sens" id="grandPL">–</div><div class="sub status" id="grandPLAlt"></div><div class="rek-line sens" id="grandHL"></div></div>
-    <div class="card head-fng" id="fngBox" title="Kripto Korku ve Açgözlülük Endeksi (alternative.me), günde bir kez güncellenir"><div class="fng-t"><div class="label">Korku / Açgözlülük</div><div class="fng-c" id="fngCls"></div></div><div class="fng-g"><svg viewBox="0 0 104 58" id="fngSvg"></svg><div class="fng-v" id="fngVal">–</div></div></div>
+    <div class="card head-fng" id="fngBox" title="Kripto Korku ve Açgözlülük Endeksi (CoinMarketCap)"><div class="fng-t"><div class="label">Korku / Açgözlülük</div><div class="fng-c" id="fngCls"></div></div><div class="fng-g"><svg viewBox="0 0 104 58" id="fngSvg"></svg><div class="fng-v" id="fngVal">–</div></div></div>
     </div>
     <div class="controls">
       <label class="status" for="period">Değişim:</label>
@@ -1803,6 +1803,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       if (x && x.g) { srvHL = x.g; render(); }
       if (x && x.fng && isFinite(x.fng.v)) {
         drawFng(x.fng.v, x.fng.c, x.fng.p == null ? NaN : x.fng.p);
+        try { localStorage.setItem("kripto-fng", JSON.stringify({ v: x.fng.v, c: x.fng.c, p: x.fng.p, t: Date.now() })); } catch (e) {}
         $("fngBox").title = "Kripto Korku ve Açgözlülük Endeksi (" + x.fng.src + ")";
         return true;
       }
@@ -1811,11 +1812,20 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   }
   async function fetchFng() {
     if (await fetchExtras()) return;
-    try {
-      const r = await fetch("https:/" + "/api.alternative.me/fng/?limit=2");
-      const j = await r.json(), d = j.data || [];
-      if (d[0]) drawFng(+d[0].value, d[0].value_classification, d[1] ? +d[1].value : NaN);
-    } catch (e) {}
+    // Sunucuya ulasilamazsa: once son alinan CoinMarketCap degerini goster, birazdan tekrar dene.
+    // Baska kaynakla (alternative.me) karistirmamak icin onu sadece hic CMC degeri yoksa kullan.
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("kripto-fng") || "null"); } catch (e) {}
+    if (last && isFinite(last.v) && Date.now() - last.t < 36 * 3600000) {
+      drawFng(last.v, last.c, last.p == null ? NaN : last.p);
+    } else {
+      try {
+        const r = await fetch("https:/" + "/api.alternative.me/fng/?limit=2");
+        const j = await r.json(), d = j.data || [];
+        if (d[0]) { drawFng(+d[0].value, d[0].value_classification, d[1] ? +d[1].value : NaN); $("fngBox").title = "Kripto Korku ve Açgözlülük Endeksi (alternative.me, yedek kaynak)"; }
+      } catch (e) {}
+    }
+    setTimeout(fetchExtras, 30000);
   }
   drawFng(NaN, "");
   fetchFng(); setInterval(fetchFng, 5 * 60000);
