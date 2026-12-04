@@ -149,6 +149,15 @@
   .rek-line { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .rek-line b { font-weight: 600; }
   .nw { white-space: nowrap; }
+  .kap-note { font-size: 12.5px; color: var(--muted); }
+  .kap-wrap { max-height: 340px; overflow: auto; margin-top: 6px; }
+  table.kap .kw { opacity: .7; margin-left: 4px; }
+  table.kap { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+  table.kap th { text-align: right; font-weight: 500; font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+  table.kap td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.kap th:first-child, table.kap td:first-child { text-align: left; }
+  table.kap td.kd { color: var(--muted); }
+  @media (max-width: 560px) { table.kap { font-size: 12px; } table.kap th, table.kap td { padding: 5px 3px; } table.kap .kw, table.kap .ky { display: none; } }
   .rek-ok { cursor: pointer; padding: 2px 3px; margin: -2px -1px; border-radius: 4px; user-select: none; }
   .rek-ok:hover { background: var(--line); color: var(--text); }
   .rek-ask { color: #f39c12; font-weight: 600; white-space: nowrap; }
@@ -373,6 +382,11 @@
     <div class="empty" id="empty">Henüz bir şey eklemedin. Yukarıdan ilk alımını ekle.</div>
   </div>
 
+  <div class="panel kap-panel">
+    <div class="chart-head"><h2>Günlük kapanış kaydı</h2><span class="kap-note">Her gün 03:00 kapanışında toplam varlık</span></div>
+    <div class="kap-wrap"><table class="kap"><thead><tr><th>Tarih</th><th>Varlık ($)</th><th>TL</th><th>BTC</th></tr></thead><tbody id="kapBody"></tbody></table></div>
+  </div>
+
   <div class="footer">
     <span class="grow"><span id="storeNote">Veriler sadece bu bilgisayarda, tarayıcının içinde saklanır.</span> Fiyatlar Binance'ten (USDT pariteleri) her 30 saniyede bir güncellenir; TL karşılığı Binance USDT/TRY kuruyla hesaplanır.</span>
     <button id="exportBtn">Yedek al (dışa aktar)</button>
@@ -380,7 +394,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v71</div>
+  <div class="surum">Sürüm v72</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -444,6 +458,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
 
   // ---------- durum ----------
   let state = load();
+  let srvKapanis = null, kapanisBusy = false;   // gunluk kapanis kaydi (sunucuda)
   let btcUsd = NaN;         // toplam varligin BTC karsiligi icin
   let prices = {};          // { coinId: {usd, try, usd_24h_change} }
   let usdTry = null;        // 1 USD kaç TL
@@ -516,7 +531,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
   async function api(op, data) {
     if (!apiKey) throw new Error("key");
-    if (GAS) return op === "load" ? gs("loadData", apiKey) : op === "extras" ? gs("getExtras", apiKey) : op === "rekor" ? gs("rekorKaydet", data, apiKey) : op === "rekorSifirla" ? gs("rekorSifirlaGs", data, apiKey) : gs("saveData", data, apiKey);
+    if (GAS) return op === "load" ? gs("loadData", apiKey) : op === "extras" ? gs("getExtras", apiKey) : op === "rekor" ? gs("rekorKaydet", data, apiKey) : op === "rekorSifirla" ? gs("rekorSifirlaGs", data, apiKey) : op === "kapanis" ? gs("kapanisKaydetGs", data, apiKey) : gs("saveData", data, apiKey);
     const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ api: op, key: apiKey, data }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "hata");
@@ -743,6 +758,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     if (ok) { historyFull = true; historyRetry = 0; }
     else if (historyRetry < 8) setTimeout(fetchHistory, 30000 * ++historyRetry);   // eksik geldiyse kisa surede tekrar dene
     render();
+    kapanisKontrol();
   }
 
   async function fetchPrices() {
@@ -921,6 +937,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     $("totNeed").textContent = rows.length && !missing && totPL < 0 && totValue > 0
       ? "Başa baş için " + fmtPct((totCostKnown / totValue - 1) * 100) + " artış gerekli" : "";
     drawWeek(cur, netOk ? (isFinite(realized) ? realized : 0) : NaN);
+    if (drawKapanis.pf !== state.active) { drawKapanis.pf = state.active; drawKapanis(); kapanisKontrol(); }
     // Kayittan beri en yuksek ve en dusuk (toplam ve gerceklesmemis)
     showRekor(cur, rows.length ? totPL : NaN, anything ? grand : NaN);
     if (document.activeElement !== $("realizedInput"))
@@ -1767,6 +1784,53 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   } catch (e) {}
   loadTop();
   fetchPrices();
+  // ---------- gunluk kapanis kaydi: toplam varlik (USD, TL, BTC) ----------
+  // Eksik gunleri (en fazla 7 gun geriye) o gunun 03:00 kapanis fiyatlariyla hesaplayip sunucuya bir kez yazar.
+  // Kaydedilen gun bir daha degismez.
+  async function kapanisKontrol() {
+    if (kapanisBusy || !CLOUD || !apiKey || !srvKapanis || !state.lots.length) return;
+    const pf = state.active, have = srvKapanis[pf] || {}, D = 86400000, today = Math.floor(Date.now() / D) * D;
+    const iso = t => new Date(t).toISOString().slice(0, 10);
+    const days = Object.keys(have).sort(), lastT = days.length ? Date.parse(days[days.length - 1] + "T00:00:00Z") : today - 2 * D;
+    const need = [];
+    for (let t = Math.max(lastT + D, today - 7 * D); t < today; t += D) if (!have[iso(t)]) need.push(t);
+    if (!need.length) return;
+    kapanisBusy = true;
+    try {
+      const k1 = await binanceGet("/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=12");
+      const k2 = await binanceGet("/api/v3/klines?symbol=USDTTRY&interval=1d&limit=12");
+      const btc = {}, tl = {};
+      for (const r of k1) btc[r[0]] = parseFloat(r[4]);
+      for (const r of k2) tl[r[0]] = parseFloat(r[4]);
+      const rows = {};
+      for (const t of need) {
+        if (!(btc[t] > 0) || !(tl[t] > 0)) continue;
+        let usd = 0, ok = true, any = false;
+        for (const lot of state.lots) {
+          if (lot.date && new Date(lot.date + "T00:00").getTime() > t + D - 1) continue;
+          const d = daily[lot.coinId]; let c = NaN;
+          if (d) for (let i = d.length - 1; i >= 0 && i >= d.length - 15; i--) if (d[i][0] === t) { c = d[i][1]; break; }
+          if (!isFinite(c)) { ok = false; break; }
+          usd += lot.amount * c; any = true;
+        }
+        if (ok && any) rows[iso(t)] = [usd, usd * tl[t], usd / btc[t]];
+      }
+      if (Object.keys(rows).length) {
+        const r = await api("kapanis", JSON.stringify({ pf, rows }));
+        if (r) { srvKapanis = r; drawKapanis(); }
+      }
+    } catch (e) {} finally { kapanisBusy = false; }
+  }
+  function drawKapanis() {
+    const body = $("kapBody"); if (!body) return;
+    const o = (srvKapanis && srvKapanis[state.active]) || {}, days = Object.keys(o).sort().reverse();
+    const fmtDay = d => { const t = new Date(d + "T12:00:00Z"); return d.slice(8, 10) + "." + d.slice(5, 7) + "." + `<span class="ky">${d.slice(0, 2)}</span>` + d.slice(2, 4) + ` <span class="kw">${new Intl.DateTimeFormat("tr-TR", { weekday: "short", timeZone: "UTC" }).format(t)}</span>`; };
+    body.innerHTML = days.length ? days.map(d => {
+      const r = o[d];
+      return `<tr><td class="kd">${fmtDay(d)}</td><td class="sens">${fmtMoney(r[0], "usd")}</td><td class="sens">${fmtMoney(r[1], "try")}</td><td class="sens">₿ ${(+r[2]).toLocaleString("tr-TR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</td></tr>`;
+    }).join("") : `<tr><td class="kd" colspan="4">${CLOUD && apiKey ? "İlk kayıt bir sonraki gün kapanışından sonra (03:00) eklenecek." : "Kayıt için senkronizasyon anahtarı gerekli."}</td></tr>`;
+  }
+
   // ---------- son 7 gunun gun sonu toplam kar zarari ----------
   // Her gun 03:00 kapanis fiyatiyla: o gun elde olan alimlarin degeri eksi maliyeti, arti gerceklesen kar zarar
   function drawWeek(cur, realized) {
@@ -1908,6 +1972,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const x = await api("extras");
       if (x && x.a) srvArsiv = x.a;
       if (x && x.r) srvRekor = x.r;
+      if (x && x.k) { srvKapanis = x.k; drawKapanis(); kapanisKontrol(); }
       if (x && x.g) { srvHL = x.g; render(); }
       if (x && x.fng && isFinite(x.fng.v)) {
         drawFng(x.fng.v, x.fng.c, x.fng.p == null ? NaN : x.fng.p);
