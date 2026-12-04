@@ -384,7 +384,7 @@
 
   <div class="panel kap-panel">
     <div class="chart-head"><h2>Günlük kapanış kaydı</h2><span class="kap-note">Her gün 03:00 kapanışında toplam varlık</span></div>
-    <div class="kap-wrap"><table class="kap"><thead><tr><th>Tarih</th><th>USDT/TRY</th><th>Varlık ($)</th><th>TL</th><th>BTC</th></tr></thead><tbody id="kapBody"></tbody></table></div>
+    <div class="kap-wrap"><table class="kap"><thead><tr><th>Tarih</th><th>USDT/TRY</th><th>Varlık ($)</th><th>Toplam K/Z ($)</th><th>TL</th><th>BTC</th></tr></thead><tbody id="kapBody"></tbody></table></div>
   </div>
 
   <div class="footer">
@@ -394,7 +394,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v73</div>
+  <div class="surum">Sürüm v74</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -1793,7 +1793,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     const iso = t => new Date(t).toISOString().slice(0, 10);
     const days = Object.keys(have).sort(), lastT = days.length ? Date.parse(days[days.length - 1] + "T00:00:00Z") : today - 2 * D;
     const need = [];
-    for (let t = Math.max(lastT + D, today - 7 * D); t < today; t += D) if (!have[iso(t)]) need.push(t);
+    for (let t = today - 7 * D; t < today; t += D) { const h = have[iso(t)]; if (h ? h.length < 4 : t > lastT) need.push(t); }
     if (!need.length) return;
     kapanisBusy = true;
     try {
@@ -1805,15 +1805,17 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const rows = {};
       for (const t of need) {
         if (!(btc[t] > 0) || !(tl[t] > 0)) continue;
-        let usd = 0, ok = true, any = false;
+        let usd = 0, cost = 0, ok = true, any = false;
         for (const lot of state.lots) {
           if (lot.date && new Date(lot.date + "T00:00").getTime() > t + D - 1) continue;
+          cost += convert(lot.amount * lot.price, lot.cur, "usd");
           const d = daily[lot.coinId]; let c = NaN;
           if (d) for (let i = d.length - 1; i >= 0 && i >= d.length - 15; i--) if (d[i][0] === t) { c = d[i][1]; break; }
           if (!isFinite(c)) { ok = false; break; }
           usd += lot.amount * c; any = true;
         }
-        if (ok && any) rows[iso(t)] = [usd, usd * tl[t], usd / btc[t]];
+        const rz = state.realized || { amount: 0, cur: "usd" }, real = convert(rz.amount || 0, rz.cur, "usd");
+        if (ok && any && isFinite(cost) && isFinite(real)) rows[iso(t)] = [usd, usd * tl[t], usd / btc[t], usd - cost + real];
       }
       if (Object.keys(rows).length) {
         const r = await api("kapanis", JSON.stringify({ pf, rows }));
@@ -1829,8 +1831,8 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const r = o[d];
       const n = (x, k) => isFinite(x) ? (+x).toLocaleString("tr-TR", { minimumFractionDigits: k, maximumFractionDigits: k }) : "–";
       const kur = r[0] > 0 ? r[1] / r[0] : NaN;   // o gunun kapanis USDT/TRY kuru
-      return `<tr><td class="kd">${fmtDay(d)}</td><td>${n(kur, 2)}</td><td class="sens">${n(r[0], 2)}</td><td class="sens">${n(r[1], 2)}</td><td class="sens">${n(r[2], 4)}</td></tr>`;
-    }).join("") : `<tr><td class="kd" colspan="5">${CLOUD && apiKey ? "İlk kayıt bir sonraki gün kapanışından sonra (03:00) eklenecek." : "Kayıt için senkronizasyon anahtarı gerekli."}</td></tr>`;
+      return `<tr><td class="kd">${fmtDay(d)}</td><td>${n(kur, 2)}</td><td class="sens">${n(r[0], 2)}</td><td class="sens ${r.length > 3 ? cls(r[3]) : ""}">${r.length > 3 ? (r[3] > 0 ? "+" : "") + n(r[3], 2) : "–"}</td><td class="sens">${n(r[1], 2)}</td><td class="sens">${n(r[2], 4)}</td></tr>`;
+    }).join("") : `<tr><td class="kd" colspan="6">${CLOUD && apiKey ? "İlk kayıt bir sonraki gün kapanışından sonra (03:00) eklenecek." : "Kayıt için senkronizasyon anahtarı gerekli."}</td></tr>`;
   }
 
   // ---------- son 7 gunun gun sonu toplam kar zarari ----------
