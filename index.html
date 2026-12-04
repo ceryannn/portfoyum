@@ -148,6 +148,7 @@
   @media (max-width: 560px) { .c4-wide { grid-column: auto; flex-direction: column; } .c4-wide .c4-hl { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 10px; min-width: 0; } }
   .rek-line { font-size: 13px; color: var(--muted); margin-top: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .rek-line b { font-weight: 600; }
+  .nw { white-space: nowrap; }
   .rek-ok { cursor: pointer; padding: 2px 3px; margin: -2px -1px; border-radius: 4px; user-select: none; }
   .rek-ok:hover { background: var(--line); color: var(--text); }
   .rek-ask { color: #f39c12; font-weight: 600; white-space: nowrap; }
@@ -379,7 +380,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v70</div>
+  <div class="surum">Sürüm v71</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -443,6 +444,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
 
   // ---------- durum ----------
   let state = load();
+  let btcUsd = NaN;         // toplam varligin BTC karsiligi icin
   let prices = {};          // { coinId: {usd, try, usd_24h_change} }
   let usdTry = null;        // 1 USD kaç TL
   // imza yazi tipi (Lora Bold Italic)
@@ -746,11 +748,12 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   async function fetchPrices() {
     $("status").textContent = "Fiyatlar güncelleniyor…";
     try {
-      const symbols = tradable().map(c => c.symbol + "USDT").concat("USDTTRY");
+      const symbols = [...new Set(tradable().map(c => c.symbol + "USDT").concat("USDTTRY", "BTCUSDT"))];
       const data = await binanceTickers(symbols);
       const map = {};
       for (const t of data) map[t.symbol] = t;
       if (map.USDTTRY) usdTry = parseFloat(map.USDTTRY.lastPrice);
+      if (map.BTCUSDT) btcUsd = parseFloat(map.BTCUSDT.lastPrice);
       for (const c of COINS) {
         const t = map[c.symbol + "USDT"];
         if (!t) continue;
@@ -884,7 +887,11 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
 
     $("totValue").textContent = rows.length ? fmtMoney(totValue, cur) : "–";
     const alt = cur === "usd" ? "try" : "usd";
-    $("totValueAlt").textContent = rows.length && usdTry ? "≈ " + fmtMoney(convert(totValue, cur, alt), alt) : "";
+    {
+      const btc = rows.length && btcUsd > 0 ? convert(totValue, cur, "usd") / btcUsd : NaN;
+      $("totValueAlt").innerHTML = (rows.length && usdTry ? `<span class="nw">≈ ${fmtMoney(convert(totValue, cur, alt), alt)}</span>` : "")
+        + (isFinite(btc) ? ` <span class="nw">· ₿ ${btc.toLocaleString("tr-TR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}</span>` : "");
+    }
     $("totCost").textContent = rows.length ? fmtMoney(totCostAll, cur) : "–";
     $("totPL").textContent = rows.length ? fmtMoney(totPL, cur, true) : "–";
     $("totPL").className = "value sens " + cls(totPL);
