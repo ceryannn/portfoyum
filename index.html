@@ -394,7 +394,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v74</div>
+  <div class="surum">Sürüm v75</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -1831,7 +1831,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const r = o[d];
       const n = (x, k) => isFinite(x) ? (+x).toLocaleString("tr-TR", { minimumFractionDigits: k, maximumFractionDigits: k }) : "–";
       const kur = r[0] > 0 ? r[1] / r[0] : NaN;   // o gunun kapanis USDT/TRY kuru
-      return `<tr><td class="kd">${fmtDay(d)}</td><td>${n(kur, 2)}</td><td class="sens">${n(r[0], 2)}</td><td class="sens ${r.length > 3 ? cls(r[3]) : ""}">${r.length > 3 ? (r[3] > 0 ? "+" : "") + n(r[3], 2) : "–"}</td><td class="sens">${n(r[1], 2)}</td><td class="sens">${n(r[2], 4)}</td></tr>`;
+      return `<tr><td class="kd">${fmtDay(d)}</td><td>${n(kur, 2)}</td><td class="sens">${n(r[0], 0)}</td><td class="sens ${r.length > 3 ? cls(r[3]) : ""}">${r.length > 3 ? (r[3] > 0 ? "+" : "") + n(r[3], 0) : "–"}</td><td class="sens">${n(r[1], 0)}</td><td class="sens">${n(r[2], 4)}</td></tr>`;
     }).join("") : `<tr><td class="kd" colspan="6">${CLOUD && apiKey ? "İlk kayıt bir sonraki gün kapanışından sonra (03:00) eklenecek." : "Kayıt için senkronizasyon anahtarı gerekli."}</td></tr>`;
   }
 
