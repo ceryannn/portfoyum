@@ -294,6 +294,8 @@
       </div>
       <div class="sub status">Zarar için eksi gir (ör. -250)</div>
     </div>
+    <div class="card c4" title="Toplam maliyet eksi daha önce gerçekleşen kâr/zarar"><div class="label">Kâr / zarar sonrası maliyet</div><div class="value sens" id="netCost">–</div><div class="sub status">Toplam maliyet − gerçekleşen kâr/zarar</div></div>
+    <div class="card c4" title="Toplam varlık eksi kâr/zarar sonrası maliyet"><div class="label">Toplam kâr / zarar</div><div class="value sens" id="netPL">–</div><div class="sub" id="netPLPct"></div><div class="sub status" id="netNeed"></div></div>
     <div class="card changes">
       <div class="label">Portföy değişimi</div>
       <div class="chg-grid" id="chgBody"></div>
@@ -369,7 +371,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v67</div>
+  <div class="surum">Sürüm v68</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -889,6 +891,17 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     $("grandPLAlt").textContent = anything
       ? (isFinite(realized) ? "" : "Kur alınamadığı için gerçekleşen kâr/zarar dahil edilemedi")
       : "";
+    // Kar zarar sonrasi maliyet ve ona gore toplam kar zarar
+    const netCost = totCostAll - (isFinite(realized) ? realized : 0), netPL = totValue - netCost;
+    const netOk = rows.length && !missing && isFinite(realized);
+    $("netCost").textContent = netOk ? fmtMoney(netCost, cur) : "–";
+    $("netPL").textContent = netOk ? fmtMoney(netPL, cur, true) : "–";
+    $("netPL").className = "value sens " + (netOk ? cls(netPL) : "");
+    $("netPLPct").textContent = netOk && netCost > 0 ? fmtPct(netPL / netCost * 100) : "";
+    $("netPLPct").className = "sub " + (netOk ? cls(netPL) : "");
+    $("netNeed").textContent = !netOk || !(totValue > 0) ? "" : netPL < 0
+      ? "Başa baş için " + fmtPct((netCost / totValue - 1) * 100) + " artış gerekli"
+      : "Başa baş noktasının üzerinde";
     // Kayittan beri en yuksek ve en dusuk (toplam ve gerceklesmemis)
     showRekor(cur, rows.length ? totPL : NaN, anything ? grand : NaN);
     if (document.activeElement !== $("realizedInput"))
