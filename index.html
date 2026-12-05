@@ -227,6 +227,8 @@
   .pf-bar .pf-tool { padding: 5px 9px; background: transparent; color: var(--muted); }
   .pf-bar .pf-add { border-style: dashed; color: var(--muted); }
   .wake-btn.ico { padding: 5px 10px; font-size: 15px; line-height: 1.2; }
+  .pin-ico { width: 17px; height: 17px; display: block; }
+  #pinBtn { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; }
   .wake-btn.fail { opacity: .5; text-decoration: line-through; }
   .pf-dd { position: relative; }
   .pf-bar .pf-cur { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -276,7 +278,7 @@
     <div class="key-row"><input id="keyInput" type="password" placeholder="Senkronizasyon anahtarı" autocomplete="off"><button class="primary" id="keySave">Kaydet</button></div>
   </div>
   <div class="pin-area" id="pinArea">
-  <div class="top-row"><div class="pf-bar" id="pfBar"></div><button class="wake-btn ico" id="pinBtn" title="Üstte sabitle: özet alanı sayfayı kaydırırken ekranın üstünde kalır">📌</button><button class="wake-btn ico" id="wakeBtn" title="Ekran açık kalsın: program açıkken ekranın kararmasını engeller">☀</button></div>
+  <div class="top-row"><div class="pf-bar" id="pfBar"></div><button class="wake-btn ico" id="pinBtn" title="Üstte sabitle: özet alanı sayfayı kaydırırken ekranın üstünde kalır"><svg class="pin-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg></button><button class="wake-btn ico" id="wakeBtn" title="Ekran açık kalsın: program açıkken ekranın kararmasını engeller">☀</button></div>
   <header>
     <div class="head-left">
     <div class="card head-total head-day head-hour"><div class="label">Son 1 saat</div><div class="value sens" id="hourPL">–</div><div class="sub" id="hourPct"></div></div>
@@ -410,7 +412,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v80</div>
+  <div class="surum">Sürüm v81</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -2140,7 +2142,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   function setPin(on) {
     $("pinArea").classList.toggle("pinned", on);
     pinFrameFollow(on);
-    const p = $("pinBtn"); p.classList.toggle("on", on); p.textContent = "📌"; p.title = on ? "Üstte sabit (bırakmak için bas)" : "Üstte sabitle: özet alanı sayfayı kaydırırken ekranın üstünde kalır";
+    const p = $("pinBtn"); p.classList.toggle("on", on); p.title = on ? "Üstte sabit (bırakmak için bas)" : "Üstte sabitle: özet alanı sayfayı kaydırırken ekranın üstünde kalır";
     try { localStorage.setItem("kripto-sabit", on ? "1" : "0"); } catch (e) {}
   }
   { let on = false; try { on = localStorage.getItem("kripto-sabit") === "1"; } catch (e) {} setPin(on); }
