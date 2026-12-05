@@ -214,8 +214,10 @@
   .pin-area.pinned { position: sticky; top: 0; z-index: 40; background: var(--bg); padding-top: 8px; margin-top: -8px; box-shadow: 0 10px 14px -10px rgba(0,0,0,.6); }
   .pin-area.pinned .market { margin-bottom: 10px; }
   .pin-area.pinned.in-frame { position: relative; will-change: transform; }
+  html.cerceve { scrollbar-width: none; } html.cerceve::-webkit-scrollbar, html.cerceve body::-webkit-scrollbar { display: none; }
   .wake-btn { padding: 5px 12px; font-size: 13px; border-radius: 999px; background: transparent; color: var(--muted); white-space: nowrap; }
   .wake-btn.on { background: #f5b041; border-color: #f5b041; color: #111; font-weight: 600; }
+  #pinBtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .pf-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
   .pf-bar button { padding: 5px 12px; font-size: 13px; border-radius: 999px; }
   .pf-bar button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -399,7 +401,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v77</div>
+  <div class="surum">Sürüm v79</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -2067,6 +2069,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   // Google Sites icinde sayfa cerceve disinda kaydigi icin sticky calismaz; orada gorunen ust kenari
   // IntersectionObserver ile bulup alani o kadar asagi kaydiriyoruz.
   const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+  if (inFrame) document.documentElement.classList.add("cerceve");   // Sites icinde ic kaydirma cubugunu gizle
   let pinIO = null, pinRail = null;
   function pinFrameFollow(on) {
     const a = $("pinArea");
@@ -2076,9 +2079,9 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     if (!on || !inFrame || typeof IntersectionObserver === "undefined") return;
     a.classList.add("in-frame");
     // sayfa boyunca 10 piksellik gorunmez seritler; gorunen en ustteki serit, cercevenin ekranda gorunen ust kenarini verir
-    const STEP = 10, H = document.documentElement.scrollHeight + 1500, n = Math.ceil(H / STEP);
+    const STEP = 10, H = document.querySelector(".wrap").offsetHeight, n = Math.ceil(H / STEP);
     pinRail = document.createElement("div");
-    pinRail.style.cssText = "position:absolute;left:0;top:0;width:1px;height:" + H + "px;pointer-events:none;visibility:hidden";
+    pinRail.style.cssText = "position:absolute;left:0;top:0;width:1px;height:" + H + "px;overflow:hidden;pointer-events:none;visibility:hidden";
     const vis = new Map();
     const place = () => {
       let top = Infinity;
@@ -2101,6 +2104,16 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     }
     document.body.appendChild(pinRail);
     for (const d of pinRail.children) pinIO.observe(d);
+    // sayfa uzayip kisalinca seritleri yeniden kur (kaydirma cubugu cikmasin, alan sonuna kadar izlesin)
+    if (!pinFrameFollow.ro && typeof ResizeObserver !== "undefined") {
+      let last = H, t = 0;
+      pinFrameFollow.ro = new ResizeObserver(() => {
+        const h = document.querySelector(".wrap").offsetHeight;
+        if (Math.abs(h - last) < 20 || !pinRail) return;
+        last = h; clearTimeout(t); t = setTimeout(() => { if (pinRail) pinFrameFollow(true); }, 300);
+      });
+      pinFrameFollow.ro.observe(document.querySelector(".wrap"));
+    }
   }
   function setPin(on) {
     $("pinArea").classList.toggle("pinned", on);
