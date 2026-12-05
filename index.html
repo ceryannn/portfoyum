@@ -226,6 +226,15 @@
   body.pf-drag, body.pf-drag * { cursor: grabbing !important; }
   .pf-bar .pf-tool { padding: 5px 9px; background: transparent; color: var(--muted); }
   .pf-bar .pf-add { border-style: dashed; color: var(--muted); }
+  .wake-btn.ico { padding: 5px 10px; font-size: 15px; line-height: 1.2; }
+  .wake-btn.fail { opacity: .5; text-decoration: line-through; }
+  .pf-dd { position: relative; }
+  .pf-bar .pf-cur { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-menu { display: none; position: absolute; top: 100%; left: 0; margin-top: 6px; z-index: 60; min-width: 190px; max-height: 60vh; overflow-y: auto;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 10px 28px rgba(0,0,0,.5); flex-direction: column; gap: 4px; }
+  .pf-dd.open .pf-menu { display: flex; }
+  .pf-bar .pf-menu button { width: 100%; text-align: left; border-radius: 8px; white-space: nowrap; }
+  .pf-menu .pf-hint { font-size: 11.5px; color: var(--muted); padding: 2px 6px 0; }
   .coin-pick { position: relative; }
   .coin-pick input { width: 100%; }
   .coin-list { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 50; max-height: 290px; overflow-y: auto; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.45); display: none; }
@@ -267,7 +276,7 @@
     <div class="key-row"><input id="keyInput" type="password" placeholder="Senkronizasyon anahtarı" autocomplete="off"><button class="primary" id="keySave">Kaydet</button></div>
   </div>
   <div class="pin-area" id="pinArea">
-  <div class="top-row"><div class="pf-bar" id="pfBar"></div><button class="wake-btn" id="pinBtn" title="Üstteki özet alanını sayfayı kaydırırken ekranın üstünde sabit tutar">📌 Üstte sabitle</button><button class="wake-btn" id="wakeBtn" title="Program açıkken ekranın kararmasını engeller">☀ Ekran açık kalsın</button></div>
+  <div class="top-row"><div class="pf-bar" id="pfBar"></div><button class="wake-btn ico" id="pinBtn" title="Üstte sabitle: özet alanı sayfayı kaydırırken ekranın üstünde kalır">📌</button><button class="wake-btn ico" id="wakeBtn" title="Ekran açık kalsın: program açıkken ekranın kararmasını engeller">☀</button></div>
   <header>
     <div class="head-left">
     <div class="card head-total head-day head-hour"><div class="label">Son 1 saat</div><div class="value sens" id="hourPL">–</div><div class="sub" id="hourPct"></div></div>
@@ -401,7 +410,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v79</div>
+  <div class="surum">Sürüm v80</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -473,6 +482,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   try { const lf = document.createElement("link"); lf.rel = "stylesheet"; lf.href = "https:/" + "/fonts.googleapis.com/css2?family=Lora:ital,wght@1,700&display=swap"; document.head.appendChild(lf); } catch (e) {}
   let srvHL = null;         // sunucunun 5 dakikada bir tuttugu gun ici kaydi
   let rekorPending = null, rekorTimer = null;
+  let pfOpen = null;               // acik portfoy menusu (list / edit)
   let rekAsk = null, rekAskT = 0;   // sifirlama onayi bekleyen ok
   let srvRekor = null;      // sunucudaki kayittan beri en yuksek / en dusuk toplam ve gerceklesmemis kar zarar
   let srvArsiv = null;      // sunucunun gecmis gunler icin dakikalik en yuksek / en dusuk arsivi
@@ -1475,12 +1485,17 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   // ---------- portföyler ----------
   function renderPortfolios() {
     if (pfDrag) return; // sürükleme sırasında yeniden çizme
-    const bar = $("pfBar");
-    bar.innerHTML = state.portfolios.map(p =>
-      `<button data-pf="${esc(p.id)}" class="${p.id === state.active ? "on" : ""}">${esc(p.name)}</button>`).join("") +
-      `<button class="pf-add" data-pfact="add">＋ Portföy ekle</button>` +
-      `<button class="pf-tool" data-pfact="rename" title="Bu portföyün adını değiştir">✎ Adını değiştir</button>` +
-      (state.portfolios.length > 1 ? `<button class="pf-tool" data-pfact="delete" title="Bu portföyü sil">🗑 Sil</button>` : "");
+    const bar = $("pfBar"), cur = state.portfolios.find(p => p.id === state.active);
+    const html =
+      `<div class="pf-dd${pfOpen === "list" ? " open" : ""}"><button class="on pf-cur" data-pfmenu="list" title="Portföy seç">${esc(cur ? cur.name : "Portföy")} ▾</button>` +
+      `<div class="pf-menu">` + state.portfolios.map(p =>
+        `<button data-pf="${esc(p.id)}" class="${p.id === state.active ? "on" : ""}">${esc(p.name)}</button>`).join("") +
+      (state.portfolios.length > 1 ? `<div class="pf-hint">Sırayı değiştirmek için basılı tutup sürükle</div>` : "") + `</div></div>` +
+      `<div class="pf-dd${pfOpen === "edit" ? " open" : ""}"><button class="pf-tool" data-pfmenu="edit" title="Portföy ekle, adını değiştir, sil">✎ Düzenle ▾</button>` +
+      `<div class="pf-menu"><button data-pfact="add">＋ Portföy ekle</button>` +
+      `<button data-pfact="rename">✎ Adını değiştir</button>` +
+      (state.portfolios.length > 1 ? `<button data-pfact="delete">🗑 Sil</button>` : "") + `</div></div>`;
+    if (html !== bar._html) { bar.innerHTML = html; bar._html = html; }
   }
   function switchPortfolio(id) {
     if (id === state.active) return;
@@ -1518,7 +1533,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     const t = over && over.closest && over.closest("#pfBar button[data-pf]");
     if (!t || t === d.el) return;
     const r = t.getBoundingClientRect();
-    const after = e.clientX > r.left + r.width / 2;
+    const after = e.clientY > r.top + r.height / 2;
     t.parentNode.insertBefore(d.el, after ? t.nextSibling : t);
   }, { passive: false });
   function endDrag(e) {
@@ -1536,11 +1551,16 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
   $("pfBar").addEventListener("touchmove", e => { if (pfDrag) e.preventDefault(); }, { passive: false });
+  // menunun disina basinca kapat
+  document.addEventListener("click", e => { if (pfOpen && !e.composedPath().includes($("pfBar"))) { pfOpen = null; renderPortfolios(); } });
   $("pfBar").addEventListener("contextmenu", e => { if (pfDrag || pfPending) e.preventDefault(); });
   $("pfBar").addEventListener("click", e => {
     if (pfJustDragged) { e.preventDefault(); return; }
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.pf) return switchPortfolio(b.dataset.pf);
+    if (b.dataset.pfmenu) { pfOpen = pfOpen === b.dataset.pfmenu ? null : b.dataset.pfmenu; renderPortfolios(); return; }
+    pfOpen = null;
+    if (b.dataset.pf) { if (b.dataset.pf === state.active) renderPortfolios(); return switchPortfolio(b.dataset.pf); }
+    renderPortfolios();
     const act = b.dataset.pfact, cur = state.portfolios.find(p => p.id === state.active);
     if (act === "add") {
       const name = (prompt("Yeni portföyün adı:", "Portföy " + (state.portfolios.length + 1)) || "").trim();
@@ -2063,7 +2083,9 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   function setWakeBtn(failed) {
     const b = $("wakeBtn");
     b.classList.toggle("on", wakeOn && !failed);
-    b.textContent = !wakeOn ? "☀ Ekran açık kalsın" : failed ? "☀ Bu tarayıcıda çalışmıyor" : "☀ Ekran açık";
+    b.textContent = "☀";
+    b.title = !wakeOn ? "Ekran açık kalsın: program açıkken ekranın kararmasını engeller" : failed ? "Ekranı açık tutma bu tarayıcıda çalışmıyor" : "Ekran açık tutuluyor (kapatmak için bas)";
+    b.classList.toggle("fail", wakeOn && !!failed);
   }
   // Ustteki ozet alanini sabitle / birak (secim bu cihazda hatirlanir)
   // Google Sites icinde sayfa cerceve disinda kaydigi icin sticky calismaz; orada gorunen ust kenari
@@ -2118,7 +2140,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
   function setPin(on) {
     $("pinArea").classList.toggle("pinned", on);
     pinFrameFollow(on);
-    const p = $("pinBtn"); p.classList.toggle("on", on); p.textContent = on ? "📌 Sabit" : "📌 Üstte sabitle";
+    const p = $("pinBtn"); p.classList.toggle("on", on); p.textContent = "📌"; p.title = on ? "Üstte sabit (bırakmak için bas)" : "Üstte sabitle: özet alanı sayfayı kaydırırken ekranın üstünde kalır";
     try { localStorage.setItem("kripto-sabit", on ? "1" : "0"); } catch (e) {}
   }
   { let on = false; try { on = localStorage.getItem("kripto-sabit") === "1"; } catch (e) {} setPin(on); }
