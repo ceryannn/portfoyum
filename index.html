@@ -211,6 +211,9 @@
   }
   .top-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
   .top-row .pf-bar { flex: 1; margin-bottom: 0; }
+  .pin-area.pinned { position: sticky; top: 0; z-index: 40; background: var(--bg); padding-top: 8px; margin-top: -8px; box-shadow: 0 10px 14px -10px rgba(0,0,0,.6); }
+  .pin-area.pinned .market { margin-bottom: 10px; }
+  .pin-area.pinned.in-frame { position: relative; will-change: transform; }
   .wake-btn { padding: 5px 12px; font-size: 13px; border-radius: 999px; background: transparent; color: var(--muted); white-space: nowrap; }
   .wake-btn.on { background: #f5b041; border-color: #f5b041; color: #111; font-weight: 600; }
   .pf-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
@@ -261,7 +264,8 @@
     <div class="label" id="keyMsg"></div>
     <div class="key-row"><input id="keyInput" type="password" placeholder="Senkronizasyon anahtarı" autocomplete="off"><button class="primary" id="keySave">Kaydet</button></div>
   </div>
-  <div class="top-row"><div class="pf-bar" id="pfBar"></div><button class="wake-btn" id="wakeBtn" title="Program açıkken ekranın kararmasını engeller">☀ Ekran açık kalsın</button></div>
+  <div class="pin-area" id="pinArea">
+  <div class="top-row"><div class="pf-bar" id="pfBar"></div><button class="wake-btn" id="pinBtn" title="Üstteki özet alanını sayfayı kaydırırken ekranın üstünde sabit tutar">📌 Üstte sabitle</button><button class="wake-btn" id="wakeBtn" title="Program açıkken ekranın kararmasını engeller">☀ Ekran açık kalsın</button></div>
   <header>
     <div class="head-left">
     <div class="card head-total head-day head-hour"><div class="label">Son 1 saat</div><div class="value sens" id="hourPL">–</div><div class="sub" id="hourPct"></div></div>
@@ -286,6 +290,7 @@
   </header>
 
   <div class="market" id="market"></div>
+  </div>
   <div class="panel">
     <div class="chart-head">
       <h2>Günlük açılıştan – gün sonu</h2>
@@ -394,7 +399,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v75</div>
+  <div class="surum">Sürüm v77</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -2058,6 +2063,53 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     b.classList.toggle("on", wakeOn && !failed);
     b.textContent = !wakeOn ? "☀ Ekran açık kalsın" : failed ? "☀ Bu tarayıcıda çalışmıyor" : "☀ Ekran açık";
   }
+  // Ustteki ozet alanini sabitle / birak (secim bu cihazda hatirlanir)
+  // Google Sites icinde sayfa cerceve disinda kaydigi icin sticky calismaz; orada gorunen ust kenari
+  // IntersectionObserver ile bulup alani o kadar asagi kaydiriyoruz.
+  const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+  let pinIO = null, pinRail = null;
+  function pinFrameFollow(on) {
+    const a = $("pinArea");
+    if (pinIO) { pinIO.disconnect(); pinIO = null; }
+    if (pinRail) { pinRail.remove(); pinRail = null; }
+    a.style.transform = "";
+    if (!on || !inFrame || typeof IntersectionObserver === "undefined") return;
+    a.classList.add("in-frame");
+    // sayfa boyunca 10 piksellik gorunmez seritler; gorunen en ustteki serit, cercevenin ekranda gorunen ust kenarini verir
+    const STEP = 10, H = document.documentElement.scrollHeight + 1500, n = Math.ceil(H / STEP);
+    pinRail = document.createElement("div");
+    pinRail.style.cssText = "position:absolute;left:0;top:0;width:1px;height:" + H + "px;pointer-events:none;visibility:hidden";
+    const vis = new Map();
+    const place = () => {
+      let top = Infinity;
+      for (const [i, t] of vis) if (t < top) top = t;
+      a.style.transform = "";
+      if (!isFinite(top)) return;
+      const base = a.getBoundingClientRect().top, wrap = document.querySelector(".wrap");
+      const max = wrap.getBoundingClientRect().bottom - a.offsetHeight - base;
+      const dy = Math.min(Math.max(0, top - base), Math.max(0, max));
+      a.style.transform = dy > 0 ? `translateY(${dy}px)` : "";
+    };
+    pinIO = new IntersectionObserver(es => {
+      for (const e of es) { const i = +e.target.dataset.i; if (e.isIntersecting) vis.set(i, e.intersectionRect.top); else vis.delete(i); }
+      place();
+    }, { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1] });
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("div");
+      d.dataset.i = i; d.style.cssText = "position:absolute;left:0;width:1px;height:" + STEP + "px;top:" + (i * STEP) + "px";
+      pinRail.appendChild(d);
+    }
+    document.body.appendChild(pinRail);
+    for (const d of pinRail.children) pinIO.observe(d);
+  }
+  function setPin(on) {
+    $("pinArea").classList.toggle("pinned", on);
+    pinFrameFollow(on);
+    const p = $("pinBtn"); p.classList.toggle("on", on); p.textContent = on ? "📌 Sabit" : "📌 Üstte sabitle";
+    try { localStorage.setItem("kripto-sabit", on ? "1" : "0"); } catch (e) {}
+  }
+  { let on = false; try { on = localStorage.getItem("kripto-sabit") === "1"; } catch (e) {} setPin(on); }
+  $("pinBtn").addEventListener("click", () => setPin(!$("pinArea").classList.contains("pinned")));
   $("wakeBtn").addEventListener("click", () => {
     wakeOn = !wakeOn;
     try { localStorage.setItem("kripto-ekran", wakeOn ? "1" : "0"); } catch (e) {}
