@@ -152,6 +152,7 @@
   .kap-note { font-size: 12.5px; color: var(--muted); }
   .kap-wrap { max-height: 340px; overflow: auto; margin-top: 6px; }
   table.kap .kw { opacity: .7; margin-left: 4px; }
+  .per-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
   table.kap { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
   table.kap th { text-align: right; font-weight: 500; font-size: 12.5px; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
   table.kap td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -401,6 +402,14 @@
   </div>
 
   <div class="panel kap-panel">
+    <div class="chart-head"><h2>Haftalık ve aylık en yüksek / en düşük</h2><span class="kap-note">Toplam kâr/zarar ($)</span></div>
+    <div class="per-grid">
+      <div class="kap-wrap"><table class="kap"><thead><tr><th>Hafta</th><th>▲ En yüksek</th><th>▼ En düşük</th></tr></thead><tbody id="perW"></tbody></table></div>
+      <div class="kap-wrap"><table class="kap"><thead><tr><th>Ay</th><th>▲ En yüksek</th><th>▼ En düşük</th></tr></thead><tbody id="perM"></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="panel kap-panel">
     <div class="chart-head"><h2>Günlük kapanış kaydı</h2><span class="kap-note">Her gün 03:00 kapanışında toplam varlık</span></div>
     <div class="kap-wrap"><table class="kap"><thead><tr><th>Tarih</th><th>USDT/TRY</th><th>Varlık ($)</th><th>Toplam K/Z ($)</th><th>TL</th><th>BTC</th></tr></thead><tbody id="kapBody"></tbody></table></div>
   </div>
@@ -412,7 +421,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v81</div>
+  <div class="surum">Sürüm v82</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -1848,7 +1857,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       }
       if (Object.keys(rows).length) {
         const r = await api("kapanis", JSON.stringify({ pf, rows }));
-        if (r) { srvKapanis = r; drawKapanis(); }
+        if (r) { srvKapanis = r; drawKapanis(); drawPeriods(); }
       }
     } catch (e) {} finally { kapanisBusy = false; }
   }
@@ -1933,6 +1942,31 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     else { rekAsk = key; rekAskT = setTimeout(() => { rekAsk = null; render(); }, 5000); }
     render();
   });
+  // gun 03:00 (UTC gece yarisi) ile baslar; hafta pazartesi baslar
+  function periodKeys(t) {
+    const d = new Date(Math.floor(t / 86400000) * 86400000), mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000);
+    return ["w:" + mon.toISOString().slice(0, 10), "m:" + d.toISOString().slice(0, 7)];
+  }
+  function drawPeriods() {
+    const bw = $("perW"), bm = $("perM"); if (!bw || !bm) return;
+    const pf = state.active, all = {};
+    const add = (key, hi, lo) => { if (!isFinite(hi) || !isFinite(lo)) return; const a = all[key]; all[key] = a ? [Math.max(a[0], hi), Math.min(a[1], lo)] : [hi, lo]; };
+    const sp = srvRekor && srvRekor[pf] && srvRekor[pf].per, lp = (rekorLocal()[pf] || {}).per;
+    for (const src of [sp, lp]) if (src) for (const key in src) { const x = src[key] && src[key].usd; if (x) add(key, x[0], x[1]); }
+    // kayit oncesi gunler icin gunluk kapanislardaki toplam kar zarar
+    const kp = (srvKapanis && srvKapanis[pf]) || {};
+    for (const d in kp) { const r = kp[d]; if (r.length > 3) for (const key of periodKeys(Date.parse(d + "T00:00:00Z"))) add(key, r[3], r[3]); }
+    const fmt = x => `<td class="sens ${cls(x)}">${(x > 0 ? "+" : "") + x.toLocaleString("tr-TR", { maximumFractionDigits: 0 })}</td>`;
+    const ay = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" }), ayU = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" });
+    const rows = (pre, lbl, n) => Object.keys(all).filter(k => k.startsWith(pre)).sort().reverse().slice(0, n)
+      .map(k => `<tr><td class="kd">${lbl(k.slice(2))}</td>${fmt(all[k][0])}${fmt(all[k][1])}</tr>`).join("");
+    const wl = s0 => { const a = new Date(s0 + "T12:00:00Z"), b = new Date(a.getTime() + 6 * 86400000);
+      return a.getUTCDate() + (a.getUTCMonth() !== b.getUTCMonth() ? " " + ay.format(a) : "") + " – " + b.getUTCDate() + " " + ay.format(b) + " " + b.getUTCFullYear(); };
+    const ml = s0 => { const t = ayU.format(new Date(s0 + "-15T12:00:00Z")); return t.charAt(0).toLocaleUpperCase("tr-TR") + t.slice(1); };
+    const empty = `<tr><td class="kd" colspan="3">Henüz kayıt yok.</td></tr>`;
+    bw.innerHTML = rows("w:", wl, 12) || empty;
+    bm.innerHTML = rows("m:", ml, 12) || empty;
+  }
   function showRekor(cur, unrNow, totNow) {
     const pf = state.active, loc = rekorLocal();
     const vals = { usd: plFor("usd"), try: plFor("try") };
@@ -1958,7 +1992,18 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
         else if (v[k] > a[0] || v[k] < a[1]) { m[k] = [Math.max(a[0], v[k]), Math.min(a[1], v[k])]; changed = true; }
       }
     }
+    // hafta ve ay bazinda toplam kar zararin en yuksek / en dusugu
+    const pk = periodKeys(Date.now());
+    mine.per = mine.per || {};
+    for (const key of pk) for (const c of ["usd", "try"]) {
+      const v = vals[c]; if (!v || editing || !isFinite(v.tot)) continue;
+      const o = mine.per[key] || (mine.per[key] = {}), a = o[c];
+      if (!a) { o[c] = [v.tot, v.tot]; changed = true; }
+      else if (v.tot > a[0] || v.tot < a[1]) { o[c] = [Math.max(a[0], v.tot), Math.min(a[1], v.tot)]; changed = true; }
+    }
+    { const ks = Object.keys(mine.per).sort(); while (ks.length > 40) delete mine.per[ks.shift()]; }
     try { localStorage.setItem("kripto-rekor", JSON.stringify(loc)); } catch (e) {}
+    drawPeriods();
     const srv = srvRekor && srvRekor[pf] && srvRekor[pf][cur], my = mine[cur] || {};
     const pick = (k, now) => {
       const a = srv && srv[k], b = my[k];
@@ -1973,7 +2018,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
     $("grandHL").innerHTML = t ? `${rekOk("tot0", "▲")} <b class="${cls(t[0])}">${fmtWholeAmt(t[0], cur)}</b> &nbsp;·&nbsp; ${rekOk("tot1", "▼")} <b class="${cls(t[1])}">${fmtWholeAmt(t[1], cur)}</b>` : "";
     $("grandHL").title = "Kayıt başladığından bu yana en yüksek ve en düşük toplam kâr/zarar";
     if (changed && CLOUD && apiKey && (vals.usd || vals.try)) {
-      rekorPending = { pf, v: { usd: mine.usd || null, try: mine.try || null }, rs: mine.rs };
+      rekorPending = { pf, v: { usd: mine.usd || null, try: mine.try || null }, rs: mine.rs, per: Object.fromEntries(pk.map(k => [k, mine.per[k]]).filter(x => x[1])) };
       if (!rekorTimer) rekorTimer = setTimeout(async () => {
         rekorTimer = null;
         const d = rekorPending; rekorPending = null;
@@ -2005,7 +2050,7 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const x = await api("extras");
       if (x && x.a) srvArsiv = x.a;
       if (x && x.r) srvRekor = x.r;
-      if (x && x.k) { srvKapanis = x.k; drawKapanis(); kapanisKontrol(); }
+      if (x && x.k) { srvKapanis = x.k; drawKapanis(); drawPeriods(); kapanisKontrol(); }
       if (x && x.g) { srvHL = x.g; render(); }
       if (x && x.fng && isFinite(x.fng.v)) {
         drawFng(x.fng.v, x.fng.c, x.fng.p == null ? NaN : x.fng.p);
