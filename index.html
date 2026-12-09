@@ -421,7 +421,7 @@
     <input type="file" id="importFile" accept=".json" hidden>
   </div>
   <div class="status bottom-status"><span id="status">Fiyatlar yükleniyor…</span> <span id="sync" class="sync"></span></div>
-  <div class="surum">Sürüm v82</div>
+  <div class="surum">Sürüm v83</div>
   <div class="powered">Powered by <span class="sig">ceryan</span></div>
 </div>
 
@@ -2000,6 +2000,16 @@ window.addEventListener("error", e => { const el = document.getElementById("stat
       const o = mine.per[key] || (mine.per[key] = {}), a = o[c];
       if (!a) { o[c] = [v.tot, v.tot]; changed = true; }
       else if (v.tot > a[0] || v.tot < a[1]) { o[c] = [Math.max(a[0], v.tot), Math.min(a[1], v.tot)]; changed = true; }
+    }
+    // kayit bu ay basladiysa, kayittan beri en yuksek / en dusuk de bu aya aittir (gun ici degerler dahil)
+    if (sp && sp.since && periodKeys(sp.since)[1] === pk[1]) for (const c of ["usd", "try"]) {
+      const o = mine.per[pk[1]] || (mine.per[pk[1]] = {});
+      for (const x of [sp[c] && sp[c].tot, mine[c] && mine[c].tot]) {
+        if (!x || !isFinite(x[0]) || !isFinite(x[1])) continue;
+        const a = o[c];
+        if (!a) { o[c] = [x[0], x[1]]; changed = true; }
+        else if (x[0] > a[0] || x[1] < a[1]) { o[c] = [Math.max(a[0], x[0]), Math.min(a[1], x[1])]; changed = true; }
+      }
     }
     { const ks = Object.keys(mine.per).sort(); while (ks.length > 40) delete mine.per[ks.shift()]; }
     try { localStorage.setItem("kripto-rekor", JSON.stringify(loc)); } catch (e) {}
